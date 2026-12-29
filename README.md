@@ -23,3 +23,7 @@ Windows and After Effects. Tried in After Effects 2025 (25.x) with Windows Power
 say what was checked and what comes from the documentation. The Adobe SDK is not included.
 
 Not affiliated with Adobe.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
