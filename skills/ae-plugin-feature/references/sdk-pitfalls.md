@@ -92,6 +92,17 @@ Checked in After Effects 2025 on 2026-12-29 with a throwaway datamosh, 8 bits, n
 - Never hold a lock of ours while calling the host.
 - To time the render queue, change the content each time: the disk cache serves a repeated one.
 
+## Several effects, and pictures from other layers
+
+- Several effects fit in one file with one PiPL and one registration each, with its own entry point.
+- A composition used as a layer keeps drawing past its own end. If the clip inside is trimmed there, it
+  arrives transparent, with no error: decide what to show then.
+- In a script, removing an effect invalidates variables that hold others of the same layer. Remove first, then
+  find or add.
+- A script that finds an effect to reuse must also turn it on: it may be off, and the change would not show.
+- Do not return a large picture from a const reference: the copy, on one thread, was a good part of the time
+  at 1080p. Take it by value and move it.
+
 ## Native panel (AEGP)
 
 - `AEGP_PanelSuite1` gives a real After Effects tab. Subclass the window it hands over and draw in WM_PAINT;
