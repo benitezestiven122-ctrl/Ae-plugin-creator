@@ -49,7 +49,8 @@ if ($Plugin) {
     if ($copies.Count -gt 1) { "WARNING    several copies: After Effects loads only one, maybe the old one" }
 }
 
-$open = @(Get-Process AfterFX -ErrorAction SilentlyContinue)
+# One that has ended can stay in the list for a while.
+$open = @(Get-Process AfterFX -ErrorAction SilentlyContinue | Where-Object { -not $_.HasExited })
 if ($open.Count -eq 0) { 'open       no After Effects' }
 foreach ($process in $open) {
     "open       pid $($process.Id)  since $($process.StartTime.ToString('yyyy-MM-dd HH:mm:ss'))  responding=$($process.Responding)  '$($process.MainWindowTitle)'"

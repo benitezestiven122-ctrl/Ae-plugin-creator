@@ -48,6 +48,13 @@ verify-plugin.ps1 -Out out\ae -Install out\aex\My.aex -Folder <plug-ins folder> 
 - It refuses to replace a file that is there. If it says `STILL INSTALLED`, tell the user: their next After Effects
   would load it.
 - Several projects may share that folder. Look at it first, and do not take away what another one put there.
+- To try a new version of a plugin that is installed for use, the project's own `verify.ps1` moves the installed file aside,
+  outside the Plug-ins folder, and puts it back in a `finally`. It stops if a copy from an earlier run is still there, or
+  if any After Effects is open. Tell the person not to open After Effects until it ends.
+- An After Effects that you did not start may be another session's test, which opens and closes one after another. See who
+  started it with `Win32_Process` (`ParentProcessId`, then that one's `CommandLine`), leave it alone, and begin when none
+  has been open for a minute or more, not at the first gap.
+- A process that has ended can stay in the list, with `HasExited` true. It holds nothing: do not count it as open.
 - Call this script from the project's own `verify.ps1`, which only draws the references. Do not copy it in.
 
 ## 2. Run the scripts

@@ -67,6 +67,8 @@ multi-frame rendering; `NON_PARAM_VARY` would need deciding in the interface ins
   keep them in one header of `#define`s that both read.
 - The match name is stored in projects: choose it once.
 - The SDK may not be redistributed: keep it out of the repository and take its folder as an option.
+- `<windows.h>` defines `small`, `near` and `far` (and `min` and `max` without `NOMINMAX`): names like these in the core
+  fail to compile with odd messages. Include it only in the adapter, after the core's headers.
 - `/fp:precise` and no fast-math, or pictures differ between builds and thread counts.
 
 ## Threads and errors
