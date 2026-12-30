@@ -3,10 +3,11 @@
 Two skills for Claude Code that help to write and test native After Effects plugins in C++ on Windows.
 They collect what cost time while building real effects and a dockable panel.
 
-- **ae-plugin-feature**: the order of work, the places to touch for a control or a look, the rules a
-  picture must keep, and the SDK mistakes that cost the most.
-- **ae-plugin-test**: run scripts in an After Effects with no window, compare frames, see whether the open
-  After Effects has the plugin that is on disk, and what is left to check on the screen.
+- **ae-plugin-feature**: how to lay out a new plugin, the order of work, the places to touch for a control or
+  a look, the rules a picture must keep, how to make it faster, and the SDK mistakes that cost the most.
+- **ae-plugin-test**: run scripts in an After Effects with no window, try a plugin and take it away again,
+  compare frames, press buttons and panels from a script, see whether the open After Effects has the plugin
+  that is on disk, and what is left to check on the screen.
 
 They refer to each other, so install both.
 

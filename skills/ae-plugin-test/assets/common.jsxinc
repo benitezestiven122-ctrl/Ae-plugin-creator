@@ -1,0 +1,83 @@
+// Shared by the After Effects tests of a project. Copy it to tests/ae, beside the scripts, and start each one with
+//   $.evalFile(new File(new File($.fileName).parent.fsName + "/common.jsxinc"));
+// and end it with
+//   run("smoke", [firstStep, secondStep]);      the name of the file, without .jsx
+// Run them with verify-plugin.ps1, which says where they write and judges <name>.log and <name>.pairs.
+var OUT = $.getenv("AE_TEST_OUT") || new File($.fileName).parent.parent.parent.fsName + "/out/ae";
+var WIDTH = 960, HEIGHT = 540, RATE = 25;
+var failures = 0, NAME = "";
+
+// Written at once: a crash loses whatever was not.
+function append(extension, text) {
+    var file = new File(OUT + "/" + NAME + extension);
+    file.encoding = "UTF-8";
+    if (!file.open("a")) throw new Error("cannot write " + file.fsName);
+    file.writeln(text);
+    file.close();
+}
+function log(text) { append(".log", text); }
+function check(ok, text) {
+    if (!ok) ++failures;
+    log((ok ? "ok     " : "FAILED ") + text);
+}
+// Two saved frames, by name, to be compared after the run. The limits are in steps of 255; "different" as the
+// mean asks that they are not equal.
+function pair(a, b, mean, peak) { append(".pairs", a + ".png " + b + ".png " + mean + " " + peak); }
+
+// Each step starts from an empty project, and one that fails does not stop the others.
+function run(name, steps) {
+    NAME = name;
+    if (app.project.file || app.project.numItems > 0) throw new Error("the open project is not empty");
+    app.beginSuppressDialogs();
+    for (var i = 0; i < steps.length; ++i) {
+        try {
+            while (app.project.numItems > 0) app.project.item(1).remove();  // newProject() ends After Effects
+            app.project.bitsPerChannel = 8;
+            steps[i]();
+        } catch (error) {
+            check(false, "step " + (i + 1) + ": " + error.toString() + " (line " + error.line + ")");
+        }
+    }
+    app.endSuppressDialogs(false);
+    log("finished with " + failures + " error(s)");
+}
+
+function load(name) { return app.project.importFile(new ImportOptions(new File(OUT + "/" + name + ".png"))); }
+function newComp(name) { return app.project.items.addComp(name, WIDTH, HEIGHT, 1, 4, RATE); }
+function effects(layer) { return layer.property("ADBE Effect Parade"); }
+function addEffect(layer, matchName) { return effects(layer).addProperty(matchName); }
+
+// Names repeat between groups, so a control is found by the group above it; "" searches from the top.
+function control(effect, group, name) {
+    var inside = group === "";
+    for (var i = 1; i <= effect.numProperties; ++i) {
+        var property = effect.property(i);
+        if (!inside) inside = property.name === group;
+        else if (property.name === name) return property;
+    }
+    throw new Error("no control '" + name + "' in group '" + group + "'");
+}
+
+function maskOn(layer, left, top, right, bottom) {
+    var shape = new Shape();
+    shape.vertices = [[left, top], [left, bottom], [right, bottom], [right, top]];
+    shape.closed = true;
+    var mask = layer.property("ADBE Mask Parade").addProperty("ADBE Mask Atom");
+    mask.property("ADBE Mask Shape").setValue(shape);
+    return mask;
+}
+
+// saveFrameToPng returns before the file is complete: wait until its size stops changing. The old file goes first,
+// or it would pass for the new one.
+function save(comp, time, name) {
+    var path = OUT + "/" + name + ".png", size = -1, file = new File(path);
+    if (file.exists && !file.remove()) throw new Error("cannot replace " + path);
+    comp.saveFrameToPng(time, file);
+    for (var i = 0; i < 300; ++i) {
+        $.sleep(60);
+        var now = new File(path);
+        if (now.exists && now.length > 0 && now.length === size) return;
+        size = now.exists ? now.length : -1;
+    }
+    throw new Error("no file: " + path);
+}

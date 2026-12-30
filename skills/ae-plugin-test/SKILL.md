@@ -1,6 +1,6 @@
 ---
 name: ae-plugin-test
-description: Build, install, test and look at an After Effects plugin (.aex) on Windows, mostly without a window or the mouse. Use it whenever an After Effects effect or script must be checked in the real program - "pruébalo en After Effects", "instálalo", "compila el plugin", "sale negro", "no se ve el efecto", "comprueba el panel", "run the smoke test", "render a frame in AE", "why is the effect black or stale" - and before driving After Effects with computer use, because nearly everything can be done faster by a script. Also covers reading test logs, comparing frames with a reference, and the few checks that do need the screen.
+description: Build, install, test and look at an After Effects plugin (.aex) on Windows, mostly without a window or the mouse. Use it whenever an After Effects effect or script must be checked in the real program - "pruébalo en After Effects", "instálalo", "compila el plugin", "sale negro", "no se ve el efecto", "comprueba el panel", "run the smoke test", "render a frame in AE", "why is the effect black or stale" - and before driving After Effects with computer use, because nearly everything can be done faster by a script. Also covers writing a project's After Effects tests, trying a plugin that is not installed, pressing its buttons or panel from a script, comparing frames with a reference, and the few checks that do need the screen.
 ---
 
 # Test an After Effects plugin
@@ -34,7 +34,25 @@ Scripts below are in this skill's `scripts/`. Run them with
 - Writing to `Program Files` needs administrator rights: ask first. A folder link from
   `Plug-ins\<Name>` to the build output, made once, makes every later build the installation.
 
+### Or only while it is tested
+
+A project that is not installed for use is tested with one command, which puts the plugin in place, runs the
+scripts, takes it away even if they fail, and judges logs and frames:
+
+```
+verify-plugin.ps1 -Out out\ae -Install out\aex\My.aex -Folder <plug-ins folder> tests\ae\smoke.jsx tests\ae\looks.jsx
+```
+
+- Without `-Install` it tests what is already installed. `<plug-ins folder>` is one where writing needs no
+  administrator, such as the target of a folder link under `Plug-ins`.
+- It refuses to replace a file that is there. If it says `STILL INSTALLED`, tell the user: their next After Effects
+  would load it.
+- Several projects may share that folder. Look at it first, and do not take away what another one put there.
+- Call this script from the project's own `verify.ps1`, which only draws the references. Do not copy it in.
+
 ## 2. Run the scripts
+
+`verify-plugin.ps1` uses this one, which also works alone:
 
 ```
 run-ae.ps1 [-Timeout 110] [-Parallel 3] a.jsx b.jsx c.jsx
@@ -65,7 +83,7 @@ Alerts are written to the output instead of waiting for a click. A script can as
 | Call | Without a window | Do this |
 |---|---|---|
 | `app.newProject()` | ends After Effects | it starts with an empty project; to empty it, remove the items one by one |
-| `app.executeCommand(...)`, tried with Undo | ends After Effects | skip it, log `NOT CHECKED`, and check by hand, or in a windowed After Effects of your own (see "Testing without a window" in the pitfalls of `ae-plugin-feature`) |
+| `app.executeCommand(...)`, tried with Undo | ends After Effects | skip it and log `NOT CHECKED`, or use a windowed After Effects of your own (`references/buttons-and-panels.md`) |
 | `alert`, `confirm`, `prompt` | wait for ever | `run-ae.ps1` replaces them |
 | render queue, `saveFrameToPng`, `openInViewer`, `purge`, multi-frame switch, `project.save` | work | |
 
@@ -73,26 +91,35 @@ A check that was skipped has not passed. Say so in the log and to the user.
 
 ## 3. Write a test script
 
-Start from `assets/look.jsx`: it applies the effect with some values, saves a frame and a project.
-What it does, and why it matters:
+For the tests a project keeps, copy `assets/common.jsxinc` to its `tests/ae` and start each script with it: a
+`run(name, steps)` where a step that fails does not stop the others, `save`, `pair`, `check`, `control` and
+`maskOn`. For one quick look, start from `assets/look.jsx`: it applies the effect with some values, saves a
+frame and a project. What both do, and why it matters:
 
 - It refuses to run in a project that is not empty, so that it can never touch the user's work.
 - It logs each line at once, because a crash loses whatever was not written.
 - It finds a control by group and name: names repeat between groups.
-- It waits for the PNG to stop growing: `saveFrameToPng` returns before the file is complete.
+- It deletes the old PNG and then waits for the new one to stop growing: `saveFrameToPng` returns before the file
+  is complete, and an old file of the same name would pass for the new one.
 - `"text" + [1, 2]` throws in ExtendScript; use `String(value)`.
 
-End each test's log with a fixed line such as `finished with N error(s)`, and take a missing last
-line as a failure. Delete old frames at the start so that they cannot pass for new ones.
+End each test's log with `finished with N error(s)`: a missing last line is a failure.
 
 A good set for an effect: (a) frames of each feature in 8, 16 and 32 bpc, at two times, at half
 resolution, with a mask, and with an effect before it that enlarges the layer; (b) every preset
 writes the values it should; (c) the same frames alone, in sequence, and with multi-frame rendering
-on and off, which must be identical.
+on and off, which must be identical; (d) a masked layer against a composition that holds it, and a layer
+control with none, another size and the layer itself; (e) saved, opened again, with every value and frame equal.
+Watch a new test fail once, with a wrong value put there on purpose.
+
+Buttons, windows and panels: `references/buttons-and-panels.md`.
 
 ## 4. Compare frames
 
 Compare with an independent renderer (a command line build of the same core) rather than by eye.
+`compare-frames.ps1 list.pairs` reads lines `a.png b.png mean peak`, in steps of 255; `different` as the mean asks
+that they are not equal. `verify-plugin.ps1` runs it by itself on what `pair` wrote.
+
 When they differ, suspect the reference too. After Effects does things that look like plugin bugs:
 
 - At half resolution it **keeps the last pixel of each pair**; it does not average. Shrink the

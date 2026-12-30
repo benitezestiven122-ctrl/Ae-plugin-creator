@@ -4,7 +4,8 @@ Seen in After Effects 25.3 on Windows with the C++ SDK, unless marked as documen
 <https://ae-plugins.docsforadobe.dev/>.
 
 Contents: rendering · cache and time · geometry · depths and alpha · controls and panel · build ·
-threads and errors
+threads and errors · frames that depend on other frames · several effects in one file · read a frame from a
+button · compositions and scripts · native panel (AEGP) · testing without a window
 
 ## Rendering (Smart Render)
 
@@ -48,7 +49,9 @@ multi-frame rendering; `NON_PARAM_VARY` would need deciding in the interface ins
 ## Controls and panel
 
 - Give every control, group end included, a fixed id. Ids and menu positions are saved in projects.
-- Text is Windows-1252: `×` and `°` need its codes. Menus are split by `|` and count from 1.
+- Text of controls and of About is Windows-1252: `×` and `°` need its codes. Menus are split by `|` and count
+  from 1. The name given to `PF_REGISTER_EFFECT_EXT2` is UTF-8 instead: in Windows-1252 it is cut at the first accent.
+- The host keeps the pointer to a menu's items: that text must live as long as the plugin.
 - A preset menu: `PF_ParamFlag_SUPERVISE`, then write in `PF_Cmd_USER_CHANGED_PARAM` and mark
   `CHANGED_VALUE` only where the value differs. One Undo brings everything back.
 - Greying: `SEND_UPDATE_PARAMS_UI`, then `PF_UpdateParamUI` on a copy for **all** controls every
@@ -92,16 +95,42 @@ Checked in After Effects 2025 on 2026-12-29 with a throwaway datamosh, 8 bits, n
 - Never hold a lock of ours while calling the host.
 - To time the render queue, change the content each time: the disk cache serves a repeated one.
 
-## Several effects, and pictures from other layers
+## Several effects in one file
 
-- Several effects fit in one file with one PiPL and one registration each, with its own entry point.
-- A composition used as a layer keeps drawing past its own end. If the clip inside is trimmed there, it
-  arrives transparent, with no error: decide what to show then.
-- In a script, removing an effect invalidates variables that hold others of the same layer. Remove first, then
+- One PiPL resource and one registration for each, with its own entry point and match name, in one `.aex`.
+- Add every one by its match name in a test: that the first loads says nothing about the others.
+
+## Read a frame from a button
+
+For a window of looks drawn on the person's own picture, or to match another layer. Checked in After Effects 2025.
+
+| Way, when a control changes | What it gives |
+|---|---|
+| `params[0]` | empty |
+| `PF_CHECKOUT_PARAM` of the input | the right frame, **without the effects above** |
+| `AEGP_NewFromUpstreamOfEffect` + `AEGP_RenderAndCheckoutLayerFrame` | the frame with the effects above, about 4 ms at 640x360 |
+| `AEGP_NewFromLayer` with another layer | that layer with all its effects |
+
+- Register with `AEGP_RegisterWithAEGP` in global setup; the id is needed by all of these.
+- Ask in the **project's depth**, not always in 32 bits. Median took a hundred times longer in 32 bits and held After
+  Effects for almost five minutes. Test it: Median above, 1080p, 8 bits, and a limit on the time.
+- Ask for it smaller with `AEGP_SetDownsampleFactor`, keeping about twice the size you need: it drops pixels instead of
+  averaging them.
+- Dispose the value of a stream **before** its stream, or After Effects says "AEGP magic error".
+- With a mask only the part it leaves comes back. With no picture (lost file, hidden mask, a time outside the layer)
+  nothing or an empty one comes: have something else to show.
+- A layer control whose layer was deleted reads as "none".
+
+## Compositions and scripts
+
+- A composition used as a layer keeps drawing past its own end. If the clip inside is trimmed there it arrives
+  transparent, with no error: decide what to show then. A clip used up to its last frame keeps giving that frame.
+- In a script, adding or removing an effect invalidates variables that hold others of the same layer. Remove first, then
   find or add.
 - A script that finds an effect to reuse must also turn it on: it may be off, and the change would not show.
-- Do not return a large picture from a const reference: the copy, on one thread, was a good part of the time
-  at 1080p. Take it by value and move it.
+- `setValue` fails on a control with keyframes: look at `numKeys` and use `setValueAtTime`. Check the whole selection
+  before changing anything, so that a refusal never leaves half of it done.
+- `setValue` on a menu of looks also makes the effect write the look's values.
 
 ## Native panel (AEGP)
 
@@ -114,6 +143,16 @@ Checked in After Effects 2025 on 2026-12-29 with a throwaway datamosh, 8 bits, n
 - Test it without the mouse: open a project with `AfterFX.exe -m`, show the panel from an idle hook, find
   its button by its text, `PostMessage` BM_CLICK, and capture with `PrintWindow`. `-r script` opens no window.
 - In each test step, list the windows of the process: a dialog in the way explains failures that look random.
+- Open dialogs and menus from a window message, **not** from the idle hook, and use no suite while one is open. The
+  person can close the panel meanwhile: check that it still exists afterwards.
+- `AEGP_RenderAndCheckoutLayerFrame_Async`, asked for from the idle hook, answers on any thread, also late or after a
+  cancel. Number each batch and drop answers of an old one; give each frame back with `AEGP_CheckinFrame` inside the
+  answer. 799 of 799 came back this way.
+- Redraw at once after a scroll, or the next click lands on what was there before. Draw only what is in view.
+- To notice files changed outside, compare each one's date and size: the folder's date does not change when a file in it
+  is rewritten.
+- Pictures bundled in the file: compress them one by one (the Windows Compression API took 25.9 MB to 12.7) and open each
+  when it is needed.
 - Docking by dragging and restarting with the panel open work (tried by hand). Not checked: a text field.
 
 ## Testing without a window
